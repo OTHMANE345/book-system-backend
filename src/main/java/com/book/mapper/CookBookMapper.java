@@ -2,6 +2,7 @@ package com.book.mapper;
 
 import com.book.dto.cookbook.CookBookDetailResponse;
 import com.book.dto.cookbook.CookBookSummaryResponse;
+import com.book.dto.cookbook.RecipeIngredientsResponse;
 import com.book.dto.cookbook.StepResponse;
 import com.book.model.domain.CookBook;
 import com.book.model.domain.Step;
@@ -60,6 +61,22 @@ public class CookBookMapper {
                 mine,
                 book.getCreatedAt(),
                 book.getUpdatedAt()
+        );
+    }
+
+    public RecipeIngredientsResponse toRecipeIngredients(CookBook book) {
+        return new RecipeIngredientsResponse(
+                book.getId(),
+                book.getTitle(),
+                book.getAuthor(),
+                book.getDescription(),
+                book.getCuisine(),
+                book.getDifficulty(),
+                book.getCoverPath() != null,
+                book.getSteps().stream().mapToInt(s -> s.getTimerMinutes() == null ? 0 : s.getTimerMinutes()).sum(),
+                round(book.getRatingAverage()),
+                book.getRatingCount(),
+                book.getSteps().stream().flatMap(s -> s.getIngredients().stream()).distinct().toList()
         );
     }
 

@@ -11,11 +11,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -56,12 +55,24 @@ public class FileStorageService {
         if (file == null || file.isEmpty()) {
             throw new InvalidFileException("Le fichier est vide.");
         }
-        if (file.getSize() > kind.maxSizeBytes()) {
+        try {
+            return store(file.getBytes(), kind, directory);
+        } catch (IOException e) {
+            throw new InvalidFileException("Lecture du fichier impossible.");
+        }
+    }
+
+    /** Même chose à partir d'octets (utilisé par l'upload et par les données de démo). */
+    public String store(byte[] content, FileKind kind, String directory) {
+        if (content == null || content.length == 0) {
+            throw new InvalidFileException("Le fichier est vide.");
+        }
+        if (content.length > kind.maxSizeBytes()) {
             throw new InvalidFileException("Le fichier dépasse la taille maximale de "
                     + (kind.maxSizeBytes() / (1024 * 1024)) + " Mo.");
         }
 
-        String mimeType = kind.detectMimeType(readHeader(file));
+        String mimeType = kind.detectMimeType(Arrays.copyOf(content, Math.min(content.length, HEADER_SIZE)));
         if (mimeType == null) {
             throw new InvalidFileException(kind == FileKind.PDF
                     ? "Le fichier doit être un PDF valide."
@@ -70,10 +81,9 @@ public class FileStorageService {
 
         String relativePath = directory + "/" + UUID.randomUUID() + "." + kind.extensionFor(mimeType);
         Path target = resolveSafely(relativePath);
-
-        try (InputStream in = file.getInputStream()) {
+        try {
             Files.createDirectories(target.getParent());
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+            Files.write(target, content);
         } catch (IOException e) {
             throw new UncheckedIOException("Échec de l'enregistrement du fichier", e);
         }
@@ -155,11 +165,12 @@ public class FileStorageService {
         return resolved;
     }
 
-    private byte[] readHeader(MultipartFile file) {
-        try (InputStream in = file.getInputStream()) {
-            return in.readNBytes(HEADER_SIZE);
+    /** Lit le contenu complet d'un fichier stocké (ex : PDF à filigraner). */
+    public byte[] readBytes(String relativePath) {
+        try {
+            return Files.readAllBytes(load(relativePath).resource().getFile().toPath());
         } catch (IOException e) {
-            throw new InvalidFileException("Lecture du fichier impossible.");
+            throw new UncheckedIOException("Lecture du fichier impossible", e);
         }
     }
 

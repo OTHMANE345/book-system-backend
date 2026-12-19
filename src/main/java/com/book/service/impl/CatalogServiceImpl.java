@@ -4,11 +4,13 @@ import com.book.common.pagination.Pageables;
 import com.book.dto.common.PageResponse;
 import com.book.dto.cookbook.CookBookDetailResponse;
 import com.book.dto.cookbook.CookBookSummaryResponse;
+import com.book.dto.cookbook.RecipeIngredientsResponse;
 import com.book.dto.review.ReviewRequest;
 import com.book.dto.review.ReviewResponse;
 import com.book.exception.InvalidStateException;
 import com.book.exception.ResourceNotFoundException;
 import com.book.mapper.CookBookMapper;
+import com.book.pdf.PdfWatermarkService;
 import com.book.model.domain.*;
 import com.book.repository.CookBookRepository;
 import com.book.repository.ReviewRepository;
@@ -24,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -42,6 +45,7 @@ public class CatalogServiceImpl implements CatalogService {
     private final ReviewRepository reviewRepository;
     private final FileStorageService storage;
     private final CookBookMapper mapper;
+    private final PdfWatermarkService watermarkService;
 
     @Override
     public PageResponse<CookBookSummaryResponse> search(String search, Cuisine cuisine, Pageable pageable) {
@@ -71,6 +75,24 @@ public class CatalogServiceImpl implements CatalogService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Étape introuvable."))
                 .getImagePath());
+    }
+
+    @Override
+    public DownloadedPdf downloadPdf(UUID id, User viewer) {
+        CookBook book = findViewable(id, viewer);
+        byte[] pdf = storage.readBytes(book.getPdfPath());
+        if (book.isDrmProtected() && !isOwner(book, viewer)) {
+            pdf = watermarkService.stamp(pdf, viewer.getFullName(), viewer.getEmail());
+        }
+        String name = book.getPdfOriginalName() != null ? book.getPdfOriginalName() : "cookbook.pdf";
+        return new DownloadedPdf(pdf, name);
+    }
+
+    @Override
+    public List<RecipeIngredientsResponse> pantryIndex() {
+        return cookBookRepository.findAllWithStepsByStatus(CookBookStatus.PUBLISHED).stream()
+                .map(mapper::toRecipeIngredients)
+                .toList();
     }
 
     @Override
@@ -120,7 +142,7 @@ public class CatalogServiceImpl implements CatalogService {
     }
 
     private static boolean isOwner(CookBook book, User viewer) {
-        return book.getOwner().getId().equals(viewer.getId());
+        return viewer != null && book.getOwner().getId().equals(viewer.getId());
     }
 
     private static ReviewResponse toResponse(Review review, User viewer) {

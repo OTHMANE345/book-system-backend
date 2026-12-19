@@ -4,6 +4,7 @@ import com.book.common.response.StandardResponse;
 import com.book.dto.common.PageResponse;
 import com.book.dto.cookbook.CookBookDetailResponse;
 import com.book.dto.cookbook.CookBookSummaryResponse;
+import com.book.dto.cookbook.RecipeIngredientsResponse;
 import com.book.dto.review.ReviewRequest;
 import com.book.dto.review.ReviewResponse;
 import com.book.model.domain.Cuisine;
@@ -21,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.request.WebRequest;
 
+import java.util.List;
 import java.util.UUID;
 
 /** API lecteur : cookbooks publiés (accès libre pour tout utilisateur connecté) et avis. */
@@ -55,6 +57,23 @@ public class CatalogController {
     public ResponseEntity<Resource> stepImage(@PathVariable UUID id, @PathVariable UUID stepId,
                                               @AuthenticationPrincipal User currentUser, WebRequest webRequest) {
         return FileResponses.inline(catalogService.loadStepImage(id, stepId, currentUser), webRequest);
+    }
+
+    /** Téléchargement du PDF par un lecteur (filigrané à son nom si le DRM est activé). */
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable UUID id, @AuthenticationPrincipal User currentUser) {
+        CatalogService.DownloadedPdf pdf = catalogService.downloadPdf(id, currentUser);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(pdf.fileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(pdf.content());
+    }
+
+    /** Index des ingrédients des cookbooks publiés (Kitchen Intelligence). */
+    @GetMapping("/pantry-index")
+    public ResponseEntity<StandardResponse<List<RecipeIngredientsResponse>>> pantryIndex() {
+        return ResponseEntity.ok(ok(catalogService.pantryIndex()));
     }
 
     // ---------- Avis ----------
