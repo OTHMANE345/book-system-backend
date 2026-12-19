@@ -26,12 +26,19 @@ public class CookBookMapper {
                 book.getStatus(),
                 book.getCoverPath() != null,
                 book.getStepCount(),
+                round(book.getRatingAverage()),
+                book.getRatingCount(),
                 book.getCreatedAt(),
                 book.getUpdatedAt()
         );
     }
 
+    /** Détail vu par son auteur (Publisher Studio). */
     public CookBookDetailResponse toDetail(CookBook book) {
+        return toDetail(book, true);
+    }
+
+    public CookBookDetailResponse toDetail(CookBook book, boolean mine) {
         return new CookBookDetailResponse(
                 book.getId(),
                 book.getTitle(),
@@ -48,6 +55,9 @@ public class CookBookMapper {
                 book.getPdfOriginalName(),
                 book.getPdfSize(),
                 toStepResponses(book.getSteps()),
+                round(book.getRatingAverage()),
+                book.getRatingCount(),
+                mine,
                 book.getCreatedAt(),
                 book.getUpdatedAt()
         );
@@ -62,6 +72,11 @@ public class CookBookMapper {
                 List.copyOf(step.getIngredients()),
                 step.getImagePath() != null
         );
+    }
+
+    /** Moyenne arrondie à 1 décimale (4.333 -> 4.3) ; null s'il n'y a aucun avis. */
+    private static Double round(Double value) {
+        return value == null ? null : Math.round(value * 10) / 10.0;
     }
 
     public List<StepResponse> toStepResponses(List<Step> steps) {

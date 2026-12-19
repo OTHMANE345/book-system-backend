@@ -83,6 +83,13 @@ public class CookBook extends BaseEntity {
     @Formula("(select count(*) from cookbook_steps s where s.cookbook_id = id)")
     private int stepCount;
 
+    /** Note moyenne et nombre d'avis, calculés en SQL. */
+    @Formula("(select avg(r.rating) from cookbook_reviews r where r.cookbook_id = id)")
+    private Double ratingAverage;
+
+    @Formula("(select count(*) from cookbook_reviews r where r.cookbook_id = id)")
+    private int ratingCount;
+
     @OneToMany(mappedBy = "cookBook", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
     private List<Step> steps = new ArrayList<>();

@@ -27,6 +27,10 @@ public record CookBookDetailResponse(
         String pdfFileName,
         Long pdfSize,
         List<StepResponse> steps,
+        Double ratingAverage,
+        int ratingCount,
+        /* true si l'utilisateur connecté est l'auteur (le front masque alors le formulaire d'avis). */
+        boolean mine,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}

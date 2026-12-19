@@ -21,6 +21,8 @@ public record CookBookSummaryResponse(
         CookBookStatus status,
         boolean hasCover,
         int stepCount,
+        Double ratingAverage,
+        int ratingCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}
